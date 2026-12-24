@@ -23,6 +23,21 @@ interface IVeriTixEvent is IERC721 {
     event TicketMinted(uint256 indexed tokenId, address indexed buyer, uint256 price);
     
     /**
+     * @dev Emitted when an owner puts a ticket up for sale or changes its price
+     * @param tokenId The ID of the listed ticket
+     * @param seller The owner of the ticket
+     * @param price The asking price
+     */
+    event TicketListed(uint256 indexed tokenId, address indexed seller, uint256 price);
+
+    /**
+     * @dev Emitted when an owner takes a ticket off sale
+     * @param tokenId The ID of the ticket
+     * @param seller The owner of the ticket
+     */
+    event ListingCancelled(uint256 indexed tokenId, address indexed seller);
+
+    /**
      * @dev Emitted when a ticket is resold through the controlled resale mechanism
      * @param tokenId The ID of the resold ticket
      * @param seller The address selling the ticket
@@ -102,6 +117,9 @@ interface IVeriTixEvent is IERC721 {
     
     /// @dev Thrown when resale price is zero
     error InvalidResalePrice();
+
+    /// @dev Thrown when the owner has not put the ticket up for sale
+    error TicketNotListed();
     
     /// @dev Thrown when trying to resale to zero address
     error InvalidBuyerAddress();
@@ -165,13 +183,44 @@ interface IVeriTixEvent is IERC721 {
     // ============ RESALE MECHANISM ============
     
     /**
-     * @dev Resell a ticket through the controlled resale mechanism
-     * @param tokenId The ID of the ticket to resell
-     * @param price The resale price (must not exceed price cap)
-     * @notice Buyer must send exact resale price in ETH
-     * 
+     * @dev Put a ticket up for sale, or change its asking price
+     * @param tokenId The ID of the ticket to list
+     * @param price The asking price in wei (must not exceed price cap)
+     *
      * Requirements:
      * - Caller must own the ticket
+     * - Ticket must not be checked in
+     * - Price must be above zero and within the maximum resale percentage
+     * - Event must not be cancelled
+     */
+    function listTicket(uint256 tokenId, uint256 price) external;
+
+    /**
+     * @dev Take a ticket off sale
+     * @param tokenId The ID of the listed ticket
+     *
+     * Requirements:
+     * - Caller must own the ticket
+     * - Ticket must be listed
+     */
+    function cancelListing(uint256 tokenId) external;
+
+    /**
+     * @dev Get the asking price of a ticket
+     * @param tokenId The ID of the ticket
+     * @return price The asking price in wei, zero when the ticket is not for sale
+     */
+    function listingPrice(uint256 tokenId) external view returns (uint256 price);
+
+    /**
+     * @dev Buy a ticket that its owner has listed for resale
+     * @param tokenId The ID of the ticket to buy
+     * @param price The price the owner asked for
+     * @notice Buyer must send exact resale price in ETH
+     *
+     * Requirements:
+     * - Caller must not own the ticket
+     * - Ticket must be listed by its owner at exactly this price
      * - Ticket must not be checked in
      * - Price must not exceed maximum resale percentage
      * - Event must not be cancelled

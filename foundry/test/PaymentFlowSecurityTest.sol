@@ -6,6 +6,7 @@ import "../src/VeriTixFactory.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
 import "../src/interfaces/IVeriTixEvent.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title PaymentFlowSecurityTest
@@ -158,6 +159,7 @@ contract PaymentFlowSecurityTest is Test {
         
         uint256 resalePrice = TICKET_PRICE + 0.02 ether;
         uint256 organizerFee = (resalePrice * ORGANIZER_FEE_PERCENT) / 100;
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         
         vm.prank(user2);
         vm.expectEmit(true, true, true, true);
@@ -233,6 +235,7 @@ contract PaymentFlowSecurityTest is Test {
         
         // Resell at higher price (within 120% cap)
         uint256 resalePrice = (TICKET_PRICE * 115) / 100; // 115% of face value
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         
@@ -395,6 +398,7 @@ contract PaymentFlowSecurityTest is Test {
         uint256 resalePrice = (TICKET_PRICE * 115) / 100; // 115% of face value
         uint256 organizerFee = (resalePrice * ORGANIZER_FEE_PERCENT) / 100;
         
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         
@@ -609,6 +613,7 @@ contract PaymentFlowSecurityTest is Test {
         
         uint256 organizerBalanceBefore = organizer.balance;
         
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         

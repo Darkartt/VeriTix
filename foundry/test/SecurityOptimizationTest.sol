@@ -7,6 +7,7 @@ import "../src/VeriTixEvent.sol";
 import "../src/interfaces/IVeriTixEvent.sol";
 import "../src/interfaces/IVeriTixFactory.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title SecurityOptimizationTest
@@ -92,6 +93,7 @@ contract SecurityOptimizationTest is Test {
         vm.deal(address(attackerContract), 5 ether);
         
         // Attempt reentrancy attack during resale
+        ListTicket.asOwner(eventContract, tokenId, 1.1 ether);
         vm.prank(address(attackerContract));
         attackerContract.attackResale{value: 1.1 ether}(tokenId, 1.1 ether);
         
@@ -233,6 +235,7 @@ contract SecurityOptimizationTest is Test {
         uint256 tokenId = eventContract.mintTicket{value: 1 ether}();
         
         // Measure gas for optimized resale
+        ListTicket.asOwner(eventContract, tokenId, 1.05 ether);
         uint256 gasBefore = gasleft();
         vm.prank(user2);
         eventContract.resaleTicket{value: 1.05 ether}(tokenId, 1.05 ether);

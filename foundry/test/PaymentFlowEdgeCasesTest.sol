@@ -6,6 +6,7 @@ import "../src/VeriTixFactory.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
 import "../src/interfaces/IVeriTixEvent.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title PaymentFlowEdgeCasesTest
@@ -66,6 +67,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         uint256 organizerBalanceBefore = organizer.balance;
         uint256 sellerBalanceBefore = user1.balance;
         
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         
@@ -84,6 +86,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         uint256 minResalePrice = TICKET_PRICE + 1; // 1 wei above face value
         uint256 expectedFee = (minResalePrice * ORGANIZER_FEE_PERCENT) / 100;
         
+        ListTicket.asOwner(eventContract, tokenId, minResalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: minResalePrice}(tokenId, minResalePrice);
         
@@ -101,6 +104,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         uint256 maxResalePrice = (TICKET_PRICE * MAX_RESALE_PERCENT) / 100;
         uint256 expectedFee = (maxResalePrice * ORGANIZER_FEE_PERCENT) / 100;
         
+        ListTicket.asOwner(eventContract, tokenId, maxResalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: maxResalePrice}(tokenId, maxResalePrice);
         
@@ -175,6 +179,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         address buyer3 = makeAddr("buyer3");
         vm.deal(buyer3, 1 ether);
         
+        ListTicket.asOwner(eventContract, tokenId1, resalePrice);
         vm.prank(buyer3);
         eventContract.resaleTicket{value: resalePrice}(tokenId1, resalePrice);
         
@@ -212,6 +217,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         uint256 maxPrice = (TICKET_PRICE * MAX_RESALE_PERCENT) / 100;
         
         // Should succeed at exactly the cap
+        ListTicket.asOwner(eventContract, tokenId, maxPrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: maxPrice}(tokenId, maxPrice);
         
@@ -254,6 +260,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         address buyer2 = makeAddr("buyer2");
         vm.deal(buyer2, 1 ether);
         
+        ListTicket.asOwner(eventContract, tokenId, resalePrice1);
         vm.prank(buyer2);
         eventContract.resaleTicket{value: resalePrice1}(tokenId, resalePrice1);
         
@@ -265,6 +272,7 @@ contract PaymentFlowEdgeCasesTest is Test {
         address buyer3 = makeAddr("buyer3");
         vm.deal(buyer3, 1 ether);
         
+        ListTicket.asOwner(eventContract, tokenId, resalePrice2);
         vm.prank(buyer3);
         eventContract.resaleTicket{value: resalePrice2}(tokenId, resalePrice2);
         
@@ -336,6 +344,8 @@ contract PaymentFlowEdgeCasesTest is Test {
         uint256 tokenId = eventContract.mintTicket{value: TICKET_PRICE}();
         
         uint256 resalePrice = TICKET_PRICE + 0.01 ether;
+        
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         
         uint256 gasBefore = gasleft();
         

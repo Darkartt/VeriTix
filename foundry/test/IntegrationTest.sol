@@ -7,6 +7,7 @@ import "../src/VeriTixEvent.sol";
 import "../src/interfaces/IVeriTixFactory.sol";
 import "../src/interfaces/IVeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title IntegrationTest
@@ -109,6 +110,7 @@ contract IntegrationTest is Test {
     ) internal {
         VeriTixEvent eventInstance = VeriTixEvent(eventContract);
         
+        ListTicket.asOwner(eventInstance, tokenId, resalePrice);
         vm.prank(newBuyer);
         eventInstance.resaleTicket{value: resalePrice}(tokenId, resalePrice);
     }

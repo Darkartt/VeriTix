@@ -5,6 +5,7 @@ import "forge-std/Test.sol";
 import "../src/VeriTixFactory.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title EconomicAttackVectorTest
@@ -268,6 +269,7 @@ contract EconomicAttackVectorTest is Test {
         
         vm.startPrank(victim);
         
+        ListTicket.asOwner(eventContract, tokenId, maxResalePrice);
         try eventContract.resaleTicket{value: maxResalePrice}(tokenId, maxResalePrice) {
             result.successful = true;
             result.profitGenerated = maxResalePrice - TICKET_PRICE;
@@ -312,6 +314,7 @@ contract EconomicAttackVectorTest is Test {
         // On-chain transaction at minimal price
         vm.startPrank(victim);
         
+        ListTicket.asOwner(eventContract, tokenId, onChainPrice);
         try eventContract.resaleTicket{value: onChainPrice}(tokenId, onChainPrice) {
             uint256 organizerFee = (onChainPrice * ORGANIZER_FEE_PERCENT) / 100;
             uint256 actualProfit = agreedPrice - TICKET_PRICE - organizerFee;

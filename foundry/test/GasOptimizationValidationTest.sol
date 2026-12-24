@@ -6,6 +6,7 @@ import "forge-std/console.sol";
 import "../src/VeriTixFactory.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title GasOptimizationValidationTest
@@ -139,6 +140,8 @@ contract GasOptimizationValidationTest is Test {
         vm.stopPrank();
         
         uint256 resalePrice = TICKET_PRICE * 115 / 100; // 115% of face value
+        
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         
         uint256 gasBefore = gasleft();
         
