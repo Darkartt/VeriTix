@@ -5,6 +5,7 @@ import "forge-std/Test.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/VeriTixFactory.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title MetadataTest
@@ -150,6 +151,7 @@ contract MetadataTest is Test {
         
         // Resale the ticket
         uint256 resalePrice = 0.105 ether; // 5% markup
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(buyer2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         

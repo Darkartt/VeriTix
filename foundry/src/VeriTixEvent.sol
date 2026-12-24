@@ -50,6 +50,9 @@ contract VeriTixEvent is ERC721, Ownable, ReentrancyGuard, IVeriTixEvent {
     /// @dev Mapping from token ID to check-in status
     mapping(uint256 => bool) public checkedIn;
 
+    /// @dev Asking price set by the ticket owner, zero when the ticket is not for sale
+    mapping(uint256 => uint256) public override listingPrice;
+
     // ============ CONSTRUCTOR ============
 
     /**
@@ -414,6 +417,11 @@ contract VeriTixEvent is ERC721, Ownable, ReentrancyGuard, IVeriTixEvent {
             }
         }
 
+        // A listing belongs to the owner who made it, so it ends with any sale or refund
+        if (listingPrice[tokenId] != 0) {
+            delete listingPrice[tokenId];
+        }
+
         return super._update(to, tokenId, auth);
     }
 
@@ -476,13 +484,78 @@ contract VeriTixEvent is ERC721, Ownable, ReentrancyGuard, IVeriTixEvent {
     }
 
     /**
-     * @dev Resell a ticket through the controlled resale mechanism
-     * @param tokenId The ID of the ticket to resell
-     * @param price The resale price (must not exceed price cap)
-     * @notice Buyer must send exact resale price in ETH
+     * @dev Put a ticket up for sale, or change its asking price
+     * @param tokenId The ID of the ticket to list
+     * @param price The asking price in wei (must not exceed price cap)
      *
      * Requirements:
      * - Caller must own the ticket
+     * - Ticket must not be checked in
+     * - Price must be above zero and within the maximum resale percentage
+     * - Event must not be cancelled
+     */
+    function listTicket(uint256 tokenId, uint256 price) external override {
+        if (cancelled) {
+            revert EventIsCancelled();
+        }
+
+        address ticketOwner = _ownerOf(tokenId);
+        if (ticketOwner == address(0)) {
+            revert TicketNotFound();
+        }
+        if (ticketOwner != msg.sender) {
+            revert NotTicketOwner();
+        }
+        if (checkedIn[tokenId]) {
+            revert TicketAlreadyUsed();
+        }
+        if (price == 0) {
+            revert InvalidResalePrice();
+        }
+
+        uint256 maxPrice = VeriTixTypes.calculateMaxResalePrice(
+            ticketPrice,
+            maxResalePercent
+        );
+        if (price > maxPrice) {
+            revert ExceedsResaleCap(price, maxPrice);
+        }
+
+        listingPrice[tokenId] = price;
+
+        emit TicketListed(tokenId, msg.sender, price);
+    }
+
+    /**
+     * @dev Take a ticket off sale
+     * @param tokenId The ID of the listed ticket
+     *
+     * Requirements:
+     * - Caller must own the ticket
+     * - Ticket must be listed
+     */
+    function cancelListing(uint256 tokenId) external override {
+        if (_ownerOf(tokenId) != msg.sender) {
+            revert NotTicketOwner();
+        }
+        if (listingPrice[tokenId] == 0) {
+            revert TicketNotListed();
+        }
+
+        delete listingPrice[tokenId];
+
+        emit ListingCancelled(tokenId, msg.sender);
+    }
+
+    /**
+     * @dev Buy a ticket that its owner has listed for resale
+     * @param tokenId The ID of the ticket to buy
+     * @param price The price the owner asked for
+     * @notice Buyer must send exact resale price in ETH
+     *
+     * Requirements:
+     * - Caller must not own the ticket
+     * - Ticket must be listed by its owner at exactly this price
      * - Ticket must not be checked in
      * - Price must not exceed maximum resale percentage
      * - Event must not be cancelled
@@ -532,6 +605,15 @@ contract VeriTixEvent is ERC721, Ownable, ReentrancyGuard, IVeriTixEvent {
         // Verify price doesn't exceed cap
         if (price > maxPrice) {
             revert ExceedsResaleCap(price, maxPrice);
+        }
+
+        // The owner must have listed the ticket at exactly this price
+        uint256 askingPrice = listingPrice[tokenId];
+        if (askingPrice == 0) {
+            revert TicketNotListed();
+        }
+        if (price != askingPrice) {
+            revert IncorrectPayment(price, askingPrice);
         }
 
         // Calculate organizer fee
@@ -725,8 +807,11 @@ contract VeriTixEvent is ERC721, Ownable, ReentrancyGuard, IVeriTixEvent {
             revert TicketAlreadyUsed();
         }
 
-        // Mark ticket as checked in
+        // Mark ticket as checked in and take it off sale
         checkedIn[tokenId] = true;
+        if (listingPrice[tokenId] != 0) {
+            delete listingPrice[tokenId];
+        }
 
         // Emit check-in event
         emit TicketCheckedIn(tokenId, ticketOwner);

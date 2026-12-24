@@ -7,6 +7,7 @@ import "../src/VeriTixEvent.sol";
 import "../src/interfaces/IVeriTixEvent.sol";
 import "../src/interfaces/IVeriTixFactory.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title FactoryAccessControlTest
@@ -322,6 +323,7 @@ contract FactoryAccessControlTest is Test {
         uint256 tokenId = eventContract.mintTicket{value: 1 ether}();
         
         // Resale through controlled mechanism should work
+        ListTicket.asOwner(eventContract, tokenId, 1.05 ether);
         vm.prank(user2);
         eventContract.resaleTicket{value: 1.05 ether}(tokenId, 1.05 ether);
         

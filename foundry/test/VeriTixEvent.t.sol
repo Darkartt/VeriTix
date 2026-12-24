@@ -5,6 +5,7 @@ import "forge-std/Test.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
 import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title VeriTixEventTest
@@ -75,7 +76,7 @@ contract VeriTixEventTest is Test {
             1, // Minimum supply
             VeriTixTypes.MIN_TICKET_PRICE, // Minimum price
             address(0x9999),
-            "",
+            BASE_URI,
             100, // Minimum resale percent (face value)
             0 // Minimum organizer fee
         );
@@ -113,7 +114,7 @@ contract VeriTixEventTest is Test {
     // ============ DEPLOYMENT FAILURE TESTS ============
 
     function test_RevertWhen_MaxSupplyIsZero() public {
-        vm.expectRevert("Max supply must be greater than 0");
+        vm.expectRevert(IVeriTixEvent.InvalidMaxSupply.selector);
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -127,7 +128,7 @@ contract VeriTixEventTest is Test {
     }
 
     function test_RevertWhen_MaxSupplyExceedsLimit() public {
-        vm.expectRevert("Max supply exceeds limit");
+        vm.expectRevert(IVeriTixEvent.InvalidMaxSupply.selector);
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -141,7 +142,7 @@ contract VeriTixEventTest is Test {
     }
 
     function test_RevertWhen_TicketPriceTooLow() public {
-        vm.expectRevert("Ticket price too low");
+        vm.expectRevert(IVeriTixEvent.InvalidTicketPrice.selector);
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -170,7 +171,9 @@ contract VeriTixEventTest is Test {
     }
 
     function test_RevertWhen_MaxResalePercentTooLow() public {
-        vm.expectRevert("Max resale percent must be at least 100%");
+        vm.expectRevert(
+            abi.encodeWithSelector(IVeriTixEvent.InvalidMaxResalePercent.selector, 99)
+        );
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -184,7 +187,9 @@ contract VeriTixEventTest is Test {
     }
 
     function test_RevertWhen_MaxResalePercentTooHigh() public {
-        vm.expectRevert("Max resale percent too high");
+        vm.expectRevert(
+            abi.encodeWithSelector(IVeriTixEvent.InvalidMaxResalePercent.selector, VeriTixTypes.MAX_RESALE_PERCENTAGE + 1)
+        );
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -198,7 +203,13 @@ contract VeriTixEventTest is Test {
     }
 
     function test_RevertWhen_OrganizerFeeTooHigh() public {
-        vm.expectRevert("Organizer fee too high");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IVeriTixEvent.InvalidOrganizerFeePercent.selector,
+                VeriTixTypes.MAX_ORGANIZER_FEE_PERCENT + 1,
+                VeriTixTypes.MAX_ORGANIZER_FEE_PERCENT
+            )
+        );
         new VeriTixEvent(
             EVENT_NAME,
             EVENT_SYMBOL,
@@ -597,6 +608,9 @@ contract VeriTixEventTest is Test {
         uint256 sellerBalanceBefore = seller.balance;
         uint256 organizerBalanceBefore = ORGANIZER.balance;
 
+        // Seller lists the ticket
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
+
         // Expect TicketResold event
         vm.expectEmit(true, true, true, true);
         emit IVeriTixEvent.TicketResold(
@@ -643,6 +657,7 @@ contract VeriTixEventTest is Test {
         assertEq(maxResalePrice, (TICKET_PRICE * MAX_RESALE_PERCENT) / 100);
 
         // Buyer purchases at maximum price
+        ListTicket.asOwner(eventContract, tokenId, maxResalePrice);
         vm.prank(buyer);
         eventContract.resaleTicket{value: maxResalePrice}(
             tokenId,
@@ -681,6 +696,7 @@ contract VeriTixEventTest is Test {
         uint256 organizerBalanceBefore = ORGANIZER.balance;
 
         // Buyer purchases ticket
+        ListTicket.asOwner(zeroFeeEvent, tokenId, resalePrice);
         vm.prank(buyer);
         zeroFeeEvent.resaleTicket{value: resalePrice}(tokenId, resalePrice);
 
@@ -703,6 +719,7 @@ contract VeriTixEventTest is Test {
 
         // First resale: seller1 -> seller2
         uint256 firstResalePrice = (TICKET_PRICE * 105) / 100;
+        ListTicket.asOwner(eventContract, tokenId, firstResalePrice);
         vm.prank(seller2);
         eventContract.resaleTicket{value: firstResalePrice}(
             tokenId,
@@ -714,6 +731,7 @@ contract VeriTixEventTest is Test {
 
         // Second resale: seller2 -> buyer
         uint256 secondResalePrice = (TICKET_PRICE * 108) / 100;
+        ListTicket.asOwner(eventContract, tokenId, secondResalePrice);
         vm.prank(buyer);
         eventContract.resaleTicket{value: secondResalePrice}(
             tokenId,
@@ -907,16 +925,12 @@ contract VeriTixEventTest is Test {
         assertTrue(eventContract.isCancelled());
     }
 
-    function test_CancelEvent_WithEmptyReason() public {
-        string memory emptyReason = "";
-
-        vm.expectEmit(false, false, false, true);
-        emit IVeriTixEvent.EventCancelled(emptyReason);
-
+    function test_RevertWhen_CancelEvent_EmptyReason() public {
+        vm.expectRevert(IVeriTixEvent.EmptyCancellationReason.selector);
         vm.prank(ORGANIZER);
-        eventContract.cancelEvent(emptyReason);
+        eventContract.cancelEvent("");
 
-        assertTrue(eventContract.isCancelled());
+        assertFalse(eventContract.isCancelled());
     }
 
     function test_CancelEvent_WithLongReason() public {
@@ -1072,6 +1086,7 @@ contract VeriTixEventTest is Test {
         uint256 tokenId = eventContract.mintTicket{value: TICKET_PRICE}();
 
         uint256 resalePrice = (TICKET_PRICE * 108) / 100; // 108% of face value
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(buyer);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
 
@@ -1164,7 +1179,7 @@ contract VeriTixEventTest is Test {
         eventContract.cancelEvent("Event cancelled");
 
         // Try refund for nonexistent token (should fail)
-        vm.expectRevert(IVeriTixEvent.TicketNotFound.selector);
+        vm.expectRevert(IVeriTixEvent.NotTicketOwner.selector);
         vm.prank(address(0x1111));
         eventContract.cancelRefund(999);
     }
@@ -1186,7 +1201,7 @@ contract VeriTixEventTest is Test {
         eventContract.cancelRefund(tokenId);
 
         // Try to refund again (should fail because token was burned)
-        vm.expectRevert(IVeriTixEvent.TicketNotFound.selector);
+        vm.expectRevert(IVeriTixEvent.NotTicketOwner.selector);
         vm.prank(buyer);
         eventContract.cancelRefund(tokenId);
     }
@@ -1204,10 +1219,12 @@ contract VeriTixEventTest is Test {
         uint256 tokenId = eventContract.mintTicket{value: TICKET_PRICE}();
 
         uint256 resalePrice1 = (TICKET_PRICE * 105) / 100;
+        ListTicket.asOwner(eventContract, tokenId, resalePrice1);
         vm.prank(buyer2);
         eventContract.resaleTicket{value: resalePrice1}(tokenId, resalePrice1);
 
         uint256 resalePrice2 = (TICKET_PRICE * 108) / 100;
+        ListTicket.asOwner(eventContract, tokenId, resalePrice2);
         vm.prank(buyer3);
         eventContract.resaleTicket{value: resalePrice2}(tokenId, resalePrice2);
 
@@ -1244,6 +1261,7 @@ contract VeriTixEventTest is Test {
 
         // Buyer3 buys tokenId1 from buyer1 via resale
         uint256 resalePrice = (TICKET_PRICE * 105) / 100;
+        ListTicket.asOwner(eventContract, tokenId1, resalePrice);
         vm.prank(buyer3);
         eventContract.resaleTicket{value: resalePrice}(tokenId1, resalePrice);
 
@@ -1374,7 +1392,9 @@ contract VeriTixEventTest is Test {
     function test_RevertWhen_CheckIn_NonexistentToken() public {
         uint256 nonexistentTokenId = 999;
 
-        vm.expectRevert(IVeriTixEvent.TicketNotFound.selector);
+        vm.expectRevert(
+            abi.encodeWithSelector(IVeriTixEvent.InvalidTokenId.selector, nonexistentTokenId)
+        );
         vm.prank(ORGANIZER);
         eventContract.checkIn(nonexistentTokenId);
     }
@@ -1448,6 +1468,7 @@ contract VeriTixEventTest is Test {
 
         // Resell the ticket
         uint256 resalePrice = (TICKET_PRICE * 105) / 100;
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(buyer);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
 
@@ -1618,6 +1639,7 @@ contract VeriTixEventTest is Test {
 
         // Resale at higher price
         uint256 resalePrice = (TICKET_PRICE * 108) / 100; // 8% markup
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(resaleBuyer);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
 
@@ -1693,7 +1715,7 @@ contract VeriTixEventTest is Test {
         address caller = address(0x1111);
         uint256 nonexistentTokenId = 999;
 
-        vm.expectRevert(IVeriTixEvent.TicketNotFound.selector);
+        vm.expectRevert(IVeriTixEvent.NotTicketOwner.selector);
         vm.prank(caller);
         eventContract.refund(nonexistentTokenId);
     }
@@ -1760,6 +1782,7 @@ contract VeriTixEventTest is Test {
 
         // First resale: buyer1 -> buyer2
         uint256 firstResalePrice = (TICKET_PRICE * 105) / 100;
+        ListTicket.asOwner(eventContract, tokenId, firstResalePrice);
         vm.prank(buyer2);
         eventContract.resaleTicket{value: firstResalePrice}(
             tokenId,
@@ -1768,6 +1791,7 @@ contract VeriTixEventTest is Test {
 
         // Second resale: buyer2 -> buyer3
         uint256 secondResalePrice = (TICKET_PRICE * 108) / 100;
+        ListTicket.asOwner(eventContract, tokenId, secondResalePrice);
         vm.prank(buyer3);
         eventContract.resaleTicket{value: secondResalePrice}(
             tokenId,

@@ -10,6 +10,7 @@ import "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/IERC721Metadata.sol";
 import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title NFTStandardsComplianceTest
@@ -276,6 +277,7 @@ contract NFTStandardsComplianceTest is Test {
         assertLe(resalePrice, maxResalePrice);
         
         // Test controlled resale mechanism
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         

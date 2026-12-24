@@ -9,6 +9,7 @@ import "../src/interfaces/IVeriTixEvent.sol";
 import "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/IERC721Metadata.sol";
 import "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title OpenSeaIntegrationTest
@@ -183,6 +184,7 @@ contract OpenSeaIntegrationTest is Test {
         uint256 resalePrice = TICKET_PRICE + (TICKET_PRICE / 10); // 110% of face value
         
         // Simulate OpenSea facilitating the resale through VeriTix mechanism
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         
@@ -271,6 +273,7 @@ contract OpenSeaIntegrationTest is Test {
         
         // Test balance after transfer (through resale)
         uint256 resalePrice = TICKET_PRICE + (TICKET_PRICE / 10);
+        ListTicket.asOwner(eventContract, 1, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(1, resalePrice);
         
@@ -354,6 +357,7 @@ contract OpenSeaIntegrationTest is Test {
         
         // Step 4: Buyer purchases through VeriTix resale mechanism
         uint256 resalePrice = TICKET_PRICE + (TICKET_PRICE / 10);
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         

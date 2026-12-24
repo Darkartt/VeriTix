@@ -5,6 +5,7 @@ import "forge-std/Test.sol";
 import "../src/VeriTixFactory.sol";
 import "../src/VeriTixEvent.sol";
 import "../src/libraries/VeriTixTypes.sol";
+import {ListTicket} from "./utils/ListTicket.sol";
 
 /**
  * @title ReentrancyAnalysisTest
@@ -160,6 +161,7 @@ contract ReentrancyAnalysisTest is Test {
         uint256 resalePrice = 1.05 ether; // 105% of face value
         
         // User2 buys from malicious seller who will attempt reentrancy when receiving payment
+        ListTicket.asOwner(eventContract, tokenId, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId, resalePrice);
         
@@ -211,6 +213,7 @@ contract ReentrancyAnalysisTest is Test {
         uint256 tokenId2 = eventContract.mintTicket{value: TICKET_PRICE}();
         
         uint256 resalePrice = 1.05 ether;
+        ListTicket.asOwner(eventContract, tokenId2, resalePrice);
         vm.prank(user2);
         eventContract.resaleTicket{value: resalePrice}(tokenId2, resalePrice);
         

@@ -4,6 +4,9 @@ out = "out"
 libs = ["lib"]
 evm_version = "paris"
 via_ir = true
+# The contracts don't compile without the optimizer (stack too deep)
+optimizer = true
+optimizer_runs = 200
 
 # Security-focused configuration
 gas_reports = ["*"]
